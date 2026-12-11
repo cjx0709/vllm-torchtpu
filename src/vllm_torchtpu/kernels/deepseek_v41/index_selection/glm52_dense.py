@@ -62,6 +62,9 @@ from .fp8.tuned import topk_reconstruction_threshold
 _MAX_SCORE_BUFFER_ELEMENTS = 1 << 28
 _MAX_CHUNK_ROWS = 128
 _DEFAULT_QUERY_SIZE = 6
+# Prefill tiles score 8-row query blocks: 8 x 32 heads fill the 256 MXU rows with
+# a K=128 contraction instead of the 6-row packed plan's zero-padded K=256.
+_PREFILL_QUERY_SIZE = 8
 _DEFAULT_BLOCK_SIZE = 8
 # v7x dense_logits_v2 requires key_tile % (4 * mxu_column_size) == 0 -> 1024.
 _MIN_PAGE_SIZE = 1024
@@ -243,7 +246,7 @@ def glm52_dense_indexer_local(
     cp_rank: jax.Array | int = 0,
     cp_size: int = 1,
     interleave_size: int = 1,
-    query_size: int = _DEFAULT_QUERY_SIZE,
+    query_size: int | None = None,
     chunk_rows: int | None = None,
     selector: str = "auto",
     block_size: int = _DEFAULT_BLOCK_SIZE,
@@ -283,6 +286,8 @@ def glm52_dense_indexer_local(
 
     tile_rows = _resolve_chunk_rows(tokens, score_width, chunk_rows)
     num_tiles = tokens // tile_rows
+    if query_size is None:
+        query_size = _PREFILL_QUERY_SIZE if num_tiles > 1 else _DEFAULT_QUERY_SIZE
 
     if selector == "auto":
         resolved_selector = _choose_selector(
@@ -409,7 +414,7 @@ def glm52_dense_indexer(
     distribution: jax.Array,
     *,
     k: int = 2048,
-    query_size: int = _DEFAULT_QUERY_SIZE,
+    query_size: int | None = None,
     chunk_rows: int | None = None,
     selector: str = "auto",
     block_size: int = _DEFAULT_BLOCK_SIZE,
@@ -453,7 +458,7 @@ def glm52_dense_indexer_dcp(
     k: int = 2048,
     dcp_size: int = 2,
     interleave_size: int = 4,
-    query_size: int = _DEFAULT_QUERY_SIZE,
+    query_size: int | None = None,
     chunk_rows: int | None = None,
     selector: str = "auto",
     block_size: int = _DEFAULT_BLOCK_SIZE,
