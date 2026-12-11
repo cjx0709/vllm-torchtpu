@@ -36,6 +36,9 @@ DEFAULT_ATTENTION_KERNEL_BATCH_SIZE = 16
 DEFAULT_SPARSECORE_GATHER_RING_SLOTS = 4
 # The native SparseCore gather's unit, which `topk_cap` must be a multiple of.
 GATHER_ATOM_ROWS = native_sc_gather.OCCURRENCES_PER_ATOM
+# Each attention program attends only the leading `KV_BLOCK_ROWS`-row blocks
+# that hold its tokens' live rows; "-1" tail rows past them are skipped.
+KV_BLOCK_ROWS = 512
 
 
 def cdiv(a, b):
@@ -524,14 +527,14 @@ def _attention_kernel(
 
     def attention_step1_qk_softmax(
         q,  # [num_q_heads, head_dim]
-        kv,  # [bkv_sz, head_dim] <- Correspond to data from bkv_*_x2_ref
+        kv,  # [rows <= bkv_sz, head_dim] <- leading rows of bkv_*_x2_ref
         kv_len,  # i32[] number of valid (non "-1") top-k rows in kv
     ):
         assert len(q.shape) == 2
         assert len(kv.shape) == 2
         assert q.shape[0] % num_q_heads == 0
         assert q.shape[1] == head_dim
-        assert kv.shape == (bkv_sz, head_dim)
+        assert kv.shape[0] <= bkv_sz and kv.shape[1] == head_dim
 
         # Single-block softmax: each query attends exactly one gathered kv
         # block, so no FlashAttention running-max/rescale state (GLM-5.2 DSA
@@ -731,30 +734,36 @@ def _attention_kernel(
             pick = lax.broadcasted_iota(jnp.int32, tile_ref.shape, 0) == batch_idx
             tile_ref[...] = jnp.where(pick, row, tile_ref[...])
 
-    def load_bkv(bkv_sem_idx, batch_idx):
+    def load_bkv(bkv_sem_idx, batch_idx, rows):
         return unpack_bkv(
             bkv_nope_x2_ref.at[bkv_sem_idx, batch_idx],
             bkv_rope_x2_ref.at[bkv_sem_idx, batch_idx],
             lambda: kv_lens_ref[batch_start_seq_idx + batch_idx],
+            rows,
         )
 
-    def unpack_bkv(bkv_nope_ref, bkv_rope_ref, get_kv_len):
-        bkv_nope = bkv_nope_ref[...]
+    def unpack_bkv(bkv_nope_ref, bkv_rope_ref, get_kv_len, rows=bkv_sz):
+        # Only the leading `rows` kv rows are read (all of them by default).
         if sparsecore_layout:
+            bkv_nope = bkv_nope_ref[pl.ds(0, rows)]
             # Native SC returns one uint32[128] row per token. Bitcasting
             # expands the packed byte lanes before folding them into the
             # logical 512-byte NOPE vector.
             bkv_nope = pltpu.bitcast(bkv_nope, jnp.uint8)
-        bkv_nope = bkv_nope.reshape(bkv_sz, nope_dim)
+        else:
+            bkv_nope = bkv_nope_ref[pl.ds(0, rows * kv_cache_utils.WORD_BYTES)]
+        bkv_nope = bkv_nope.reshape(rows, nope_dim)
         bkv_nope = pltpu.bitcast(bkv_nope, jnp.float8_e4m3fn)
 
-        bkv_rope = bkv_rope_ref[...]
         if sparsecore_layout:
+            bkv_rope = bkv_rope_ref[pl.ds(0, rows // native_sc_gather.ROPE_PACKING)]
             # The native gather's delta-swap produces four-token grouped
             # uint32[128] rows. Expanding their byte lanes recovers one
             # contiguous 128-byte row per selected token.
             bkv_rope = pltpu.bitcast(bkv_rope, jnp.uint8)
-            bkv_rope = bkv_rope.reshape(bkv_sz, 128)
+            bkv_rope = bkv_rope.reshape(rows, 128)
+        else:
+            bkv_rope = bkv_rope_ref[pl.ds(0, rows)]
         bkv_rope = pltpu.bitcast(bkv_rope, jnp.float8_e4m3fn)
         bkv = jnp.concatenate([bkv_nope, bkv_rope], axis=-1)
 
@@ -901,12 +910,6 @@ def _attention_kernel(
         bo_sem_idx = sem_ids_ref[1]
         sem_ids_ref[1] = lax.select(bo_sem_idx == 0, 1, 0)
 
-        prev_p = None
-        prev_bkv = None
-        prev_l_sum = None
-        prev_m = None
-        prev_out = None
-
         def write_blse(batch_idx, m, l_sum):
             # log-sum-exp in the *unshifted* frame, so a peer holding a
             # disjoint slice of the same token's top-k can merge with
@@ -931,39 +934,62 @@ def _attention_kernel(
             if return_lse:
                 _send_blse_batch(batch_start_seq_idx, bo_sem_idx, wait=True)
 
-        for batch_idx in range(batch_size):
-            kv_len = kv_lens_ref[batch_start_seq_idx + batch_idx]
-            bkv = load_bkv(bi_sem_idx, batch_idx)
-            bq = load_bq(bi_sem_idx, batch_idx)
+        def attend_batch(rows):
+            prev_p = None
+            prev_bkv = None
+            prev_l_sum = None
+            prev_m = None
+            prev_out = None
+            for batch_idx in range(batch_size):
+                kv_len = kv_lens_ref[batch_start_seq_idx + batch_idx]
+                bkv = load_bkv(bi_sem_idx, batch_idx, rows)
+                bq = load_bq(bi_sem_idx, batch_idx)
 
-            if prev_out is not None:
-                # Artificial dependency to force MXU/VPU interleaving by limiting
-                # LLO's QK runahead
-                # We use jnp.where to prevent XLA from optimizing the dependency away.
-                # prev_out won't be inf in practice.
-                bq = jnp.where(prev_out == jnp.inf, prev_out, bq)
+                if prev_out is not None:
+                    # Artificial dependency to force MXU/VPU interleaving by
+                    # limiting LLO's QK runahead
+                    # We use jnp.where to prevent XLA from optimizing the
+                    # dependency away. prev_out won't be inf in practice.
+                    bq = jnp.where(prev_out == jnp.inf, prev_out, bq)
 
-            p, l_sum, m = attention_step1_qk_softmax(bq, bkv, kv_len)
+                p, l_sum, m = attention_step1_qk_softmax(bq, bkv, kv_len)
 
-            if prev_p is not None:
-                assert prev_bkv is not None
-                assert prev_l_sum is not None
-                out = attention_step2_pv(prev_p, prev_bkv, prev_l_sum)
+                if prev_p is not None:
+                    assert prev_bkv is not None
+                    assert prev_l_sum is not None
+                    out = attention_step2_pv(prev_p, prev_bkv, prev_l_sum)
 
-                # Store output from acc to bo.
-                bo_x2_ref.at[bo_sem_idx, batch_idx - 1][...] = out[:, :o_dim]
-                write_blse(batch_idx - 1, prev_m, prev_l_sum)
-                prev_out = out
+                    # Store output from acc to bo.
+                    bo_x2_ref.at[bo_sem_idx, batch_idx - 1][...] = out[:, :o_dim]
+                    write_blse(batch_idx - 1, prev_m, prev_l_sum)
+                    prev_out = out
 
-            prev_p = p
-            prev_bkv = bkv
-            prev_l_sum = l_sum
-            prev_m = m
+                prev_p = p
+                prev_bkv = bkv
+                prev_l_sum = l_sum
+                prev_m = m
 
-        # end of pipelining loop
-        out = attention_step2_pv(prev_p, prev_bkv, prev_l_sum)
-        bo_x2_ref.at[bo_sem_idx, batch_size - 1][...] = out[:, :o_dim]
-        write_blse(batch_size - 1, prev_m, prev_l_sum)
+            # end of pipelining loop
+            out = attention_step2_pv(prev_p, prev_bkv, prev_l_sum)
+            bo_x2_ref.at[bo_sem_idx, batch_size - 1][...] = out[:, :o_dim]
+            write_blse(batch_size - 1, prev_m, prev_l_sum)
+
+        # Rows past every token's kv_len are masked out, so a program only
+        # needs the leading blocks covering its longest token; the full-block
+        # variant is the unsliced body (e.g. prefill, where kv_len == topk).
+        num_blocks = bkv_sz // KV_BLOCK_ROWS
+        if capped_windows is not None or num_blocks <= 1 or bkv_sz % KV_BLOCK_ROWS:
+            attend_batch(bkv_sz)
+        else:
+            max_kv_len = kv_lens_ref[batch_start_seq_idx]
+            for batch_idx in range(1, batch_size):
+                max_kv_len = jnp.maximum(
+                    max_kv_len, kv_lens_ref[batch_start_seq_idx + batch_idx]
+                )
+            live_blocks = cdiv(jnp.maximum(max_kv_len, 1), KV_BLOCK_ROWS)
+            for n in range(1, num_blocks + 1):
+                hit = live_blocks == n if n < num_blocks else live_blocks >= n
+                pl.when(hit)(functools.partial(attend_batch, n * KV_BLOCK_ROWS))
         if capped_windows is not None:
             fixup_capped_overflow(bi_sem_idx, bo_sem_idx)
         start_send_bo_batch(batch_start_seq_idx, bo_sem_idx)
