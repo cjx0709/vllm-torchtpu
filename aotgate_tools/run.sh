@@ -17,7 +17,7 @@ for fw in arm0:base cand:indexer-prefill-topk; do
     flags=""
     [ "$s" != S61 ] && flags="--xla_jf_dump_to=$d/llo --xla_jf_dump_llo_text=true --xla_sc_dump_bundles_to=$d/sc"
     (cd "$R" && LIBTPU_INIT_ARGS="$flags" PYTHONPATH=$HOME/$wt/src:$HOME/bench:$F timeout 900 \
-      "$HOME/v012/bin/python" "$G/aot_one.py" --variant arm0 --shape "$s" --out "$R/aot" --tag "$tag") \
+      "$HOME/v012/bin/python" "$T/aot_one_v2.py" --variant arm0 --shape "$s" --out "$R/aot" --tag "$tag") \
       > "$R/logs/$run.log" 2>&1
     echo "$run rc=$?" >> "$R/exit_codes.txt"
   done
