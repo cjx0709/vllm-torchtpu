@@ -1,0 +1,29 @@
+schema_version: 1
+exp_id: exp-bc0asxz2pp
+spec:
+  name: kpd-mla-sc-gather-decode-export2
+  command: python3 "$FALCON_SCRIPT_PATH"
+  script_file: ./export_analysis.py
+  outputs:
+    - path: report.md
+      type: markdown
+      required: true
+    - path: summary.json
+      type: json
+      required: true
+    - path: SHA256SUMS.artifact.txt
+      type: text
+      required: true
+    - path: steps.tsv
+      type: text
+    - path: deep.json
+      type: json
+    - path: l1_MLA-sparsecore.md
+      type: markdown
+    - path: l1_sc_native_sc_gather.md
+      type: markdown
+    - path: job_tail.txt
+      type: text
+  resources:
+    memory_limit: 8Gi
+    image: python:3.12-slim

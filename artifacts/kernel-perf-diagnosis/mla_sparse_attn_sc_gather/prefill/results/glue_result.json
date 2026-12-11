@@ -1,0 +1,15 @@
+{
+ "arm": "glue_solution",
+ "hlo_M16": {
+  "gather": 96,
+  "mla_custom_call": 16,
+  "mla_substring": 64,
+  "scatter": 62,
+  "concatenate": 1,
+  "while": 3
+ },
+ "median_us": 5217.13759375,
+ "p90_us": 5230.4329125,
+ "slope_t1_us_2pt": 5125.72475,
+ "M2_per_call_us": 5857.0275
+}

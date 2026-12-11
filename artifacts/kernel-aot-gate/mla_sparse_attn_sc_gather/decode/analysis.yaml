@@ -1,0 +1,30 @@
+schema_version: 1
+exp_id: exp-6grqvfmz1b
+spec:
+  name: ag-mla-sc-gather-decode-export
+  command: python3 "$FALCON_SCRIPT_PATH"
+  script_file: ./export_analysis.py
+  outputs:
+    - path: report.md
+      type: markdown
+      required: true
+    - path: summary.json
+      type: json
+      required: true
+    - path: entry_arm0_F.txt
+      type: text
+    - path: entry_cand_F.txt
+      type: text
+    - path: entry_arm0_TP.txt
+      type: text
+    - path: entry_cand_TP.txt
+      type: text
+    - path: entry_arm0_B12.txt
+      type: text
+    - path: entry_cand_B12.txt
+      type: text
+    - path: entry_candabi_TP.txt
+      type: text
+  resources:
+    memory_limit: 8Gi
+    image: python:3.12-slim

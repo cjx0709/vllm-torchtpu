@@ -1,0 +1,651 @@
+{
+ "exp_id": "exp-8piwf7ru12",
+ "artifact_id": "art-np2r8upw9a",
+ "export_analysis": "an-atqr8iyacs",
+ "export_verify": {
+  "files": 57,
+  "mismatch": 0,
+  "missing": 0
+ },
+ "runtime": {
+  "framework_commit": "5d6a8c6e7ac05334acb87df40d0d639b050dfef5",
+  "image": "docker.io/vllm/vllm-torchtpu:nightly-20261208-722b57f-v0.34.0",
+  "framework_files_sha256": {
+   "src/vllm_torchtpu/kernels/deepseek_v41/index_selection/glm52_dense.py": "d44c886b093b7fa71be4d2fe68453f8526074360a77791facb9d0250a188cfde",
+   "src/vllm_torchtpu/kernels/deepseek_v41/index_selection/block_topk.py": "9dd782c0bb16e8c469e8851ea93c8b00fb745d52a020f25c8aad0284a50c33bd",
+   "src/vllm_torchtpu/kernels/deepseek_v4/sparsecore_topk.py": "5329def90dda7aa4223794c2fd0f669fe69a24350bdd3a282d2281c2c8d63390",
+   "src/vllm_torchtpu/kernels/deepseek_v41/index_selection/fp8/dense_logits_v2.py": "f3849c3153ee2c296662bb7353712a714b81c110143e71ff8110412955c5d294",
+   "src/vllm_torchtpu/kernels/deepseek_v41/index_selection/fp8/cache.py": "bc84d23a5b1b844e1a4a76d8630a8edb806a95572216fba700d724348005badd",
+   "src/vllm_torchtpu/kernels/deepseek_v4/streamindex_topk/streamindex_topk.py": "58fbe8e4cbd98348dccbc3a84f01134f637816b600687f8914437cdefb95a834",
+   "src/vllm_torchtpu/layers/adapter/custom_ops/mla_attention_op.py": "eb4bc70cb9ff49ab36f4109ebdeaa4f900cebae676c148de73314077af1e0d6a"
+  },
+  "packages": {
+   "jax": "0.12.0",
+   "jaxlib": "0.12.0",
+   "libtpu": "0.0.50",
+   "torch": "2.13.0+cpu",
+   "torch-tpu": "0.2.0",
+   "vllm": "0.34.0+empty",
+   "numpy": "2.3.5",
+   "ml-dtypes": "0.7.0"
+  },
+  "env": {
+   "TPU_DCP_INDEXER_LOCAL_WINDOW": "49152",
+   "TPU_GLM_DENSE_INDEXER_V2": "1",
+   "TPU_SKIP_MDS_QUERY": "1"
+  }
+ },
+ "embedded_files_sha256": {
+  "pack/kernels/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "pack/kernels/dsa_indexer_topk/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "pack/kernels/dsa_indexer_topk/decode/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "pack/kernels/dsa_indexer_topk/decode/spec.py": "4a5c5ed8fb2cc3b5f73e77923da7e6edb362698fb4d67824a41061f7a45ef706",
+  "pack/kernels/dsa_indexer_topk/decode/reference.py": "af71585d94d035ca81d1dd51a5d3319228f46d9b885f7661389662d682c390c1",
+  "pack/kernels/dsa_indexer_topk/decode/baseline_jnp.py": "1922b770ad9ccacce6811419aceff8df70db4d532d82bbc817a5393d08a96743",
+  "pack/kernels/dsa_indexer_topk/decode/solution.py": "cf72addc2bfc0d38d9fb5353d1d44e5ef3bfa351d2987a9611a6edcf4c24ea00",
+  "pack/kernels/dsa_indexer_topk/decode/test_dsa_indexer_topk.py": "0ae8e8291372ebef96072a49149d57f836964e96ccc4a3be974091ffe7f16d0e",
+  "freeze/arm0.py": "be8b476494c525a601b8063a61a98e37c4a351334997f05c2d30af3748ab75d5",
+  "tools/llo_audit.py": "342c4c2eaa880fec9d9ef1e60f28cc53683162b723ea588b3f8878849613f108",
+  "gate/aot_one.py": "7cc402e7a50903f2dcb2aa3001da786b8f8439a37161051d0e2e09f95f1f51d3",
+  "gate/lw_check.py": "3344ef0fc02a35b4bfe771a642bd13cef8ed4d2f9cdf52f12be0fcd21423210f",
+  "gate/audit_dumps.py": "12eb82d9f353b22c41a5d9392817c70195b7aaed880be75fdc5616588b01a95e",
+  "gate/cpu_probe.py": "1ed3134116695260b102671f891f734480597ec63fd55f3e08bab7951349aba8"
+ },
+ "cpu_probe": {
+  "backend": "cpu",
+  "jax": "0.12.0",
+  "supports_on_cpu": false,
+  "solution_use_incumbent_on_cpu": false,
+  "cpu_lower": "ValueError: No supported SparseCore selector for tile_rows=48, score_width=524288, k=2048, return_scores=True\n--------------------\nFor simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.",
+  "cross_lower_tpu": "ValueError: No supported SparseCore selector for tile_rows=48, score_width=524288, k=2048, return_scores=True\n--------------------\nFor simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these."
+ },
+ "exit_codes": [
+  "cpu_probe_exit=0",
+  "arm0_S0_dump_exit=0",
+  "cand_pack_S0_dump_exit=0",
+  "cand_prod_S0_dump_exit=0",
+  "arm0_S1_exit=0",
+  "cand_pack_S1_exit=0",
+  "cand_prod_S1_exit=0",
+  "arm0_S2_exit=0",
+  "cand_pack_S2_exit=0",
+  "cand_prod_S2_exit=0",
+  "lw_check_exit=0",
+  "audit_dumps_exit=0"
+ ],
+ "runs": {
+  "arm0_S0": {
+   "lower_s": 11.74,
+   "compile_s": 40.34,
+   "out": {
+    "shape": [
+     96,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": null,
+   "optimized_hlo_sha256": "90f84c9e80b18013a52c07ec32a447773ecf3e66f28137ba97eadbdb168723e4",
+   "entry_glue": {
+    "copy": 4,
+    "reshape": 4,
+    "broadcast": 1,
+    "slice": 4,
+    "pad": 3,
+    "fusion": 13,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1,
+    "all-to-all": 1
+   },
+   "custom_call_targets": {
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b48_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 47810048,
+    "output_size_in_bytes": 393216,
+    "temp_size_in_bytes": 115338272,
+    "peak_memory_in_bytes": 162242560,
+    "generated_code_size_in_bytes": 2903040
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   },
+   "llo": {
+    "final_bundle_files": 38,
+    "bundles_total": 36121,
+    "spill_total": 57065,
+    "vmem_to_vmem_dma": 1,
+    "hard_redlines": [
+     "VMEM_TO_VMEM_DMA"
+    ],
+    "advisories": [
+     "HIGH_RELAYOUT_OVERHEAD",
+     "SERIAL_DMA_WAIT_PATTERN",
+     "STEADY_BOUNDS_CHECK_TRAP",
+     "VREG_SPILL_PRESENT"
+    ],
+    "fp8_paged_mqa_logits": {
+     "bundles_total": 32228,
+     "steady_bundles": 31931,
+     "spill_vld": 35663,
+     "spill_vst": 21402,
+     "unique_spill_allocs": 949,
+     "max_loop_depth": 3,
+     "mxu_valu_coissue_ratio": 0.9037,
+     "dma_wait_count": 11,
+     "shalt_err_count": 20
+    },
+    "sc_bundle_files": 4,
+    "sc_bundle_bytes": 461566
+   }
+  },
+  "arm0_S1": {
+   "lower_s": 11.55,
+   "compile_s": 8.17,
+   "out": {
+    "shape": [
+     96,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": null,
+   "optimized_hlo_sha256": "c06c46284c9983b69b7c7f8053e606d3836cef1e474cbee8bac114a9420515ce",
+   "entry_glue": {
+    "copy": 4,
+    "reshape": 4,
+    "broadcast": 1,
+    "slice": 4,
+    "pad": 3,
+    "fusion": 13,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1,
+    "all-to-all": 1
+   },
+   "custom_call_targets": {
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b48_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 12125696,
+    "output_size_in_bytes": 393216,
+    "temp_size_in_bytes": 115338272,
+    "peak_memory_in_bytes": 126558208,
+    "generated_code_size_in_bytes": 2903040
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   }
+  },
+  "arm0_S2": {
+   "lower_s": 11.5,
+   "compile_s": 7.96,
+   "out": {
+    "shape": [
+     24,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": null,
+   "optimized_hlo_sha256": "760bf0c8642c1fc468c381e8b2ecf8b092a636552a7e9d16b09b68f7a8ac2f9c",
+   "entry_glue": {
+    "copy": 3,
+    "reshape": 4,
+    "broadcast": 1,
+    "dynamic-slice": 1,
+    "slice": 4,
+    "pad": 3,
+    "fusion": 19,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1,
+    "all-to-all": 1
+   },
+   "custom_call_targets": {
+    "AssumeGatherIndicesInBound": 3,
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b12_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 47654400,
+    "output_size_in_bytes": 131072,
+    "temp_size_in_bytes": 38696000,
+    "peak_memory_in_bytes": 85800960,
+    "generated_code_size_in_bytes": 2841600
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   }
+  },
+  "cand_pack_S0": {
+   "lower_s": 11.54,
+   "compile_s": 39.77,
+   "out": {
+    "shape": [
+     2,
+     48,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": true,
+   "optimized_hlo_sha256": "3af35cfc92a4fbe810b9f86ab75b62795d30650c428111d58034029c7f19dfe6",
+   "entry_glue": {
+    "copy": 5,
+    "reshape": 6,
+    "broadcast": 1,
+    "slice": 2,
+    "pad": 3,
+    "fusion": 14,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1
+   },
+   "custom_call_targets": {
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b48_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 47810560,
+    "output_size_in_bytes": 393216,
+    "temp_size_in_bytes": 115338208,
+    "peak_memory_in_bytes": 162243072,
+    "generated_code_size_in_bytes": 2910720
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   },
+   "llo": {
+    "final_bundle_files": 37,
+    "bundles_total": 36251,
+    "spill_total": 57065,
+    "vmem_to_vmem_dma": 0,
+    "hard_redlines": [],
+    "advisories": [
+     "HIGH_RELAYOUT_OVERHEAD",
+     "SERIAL_DMA_WAIT_PATTERN",
+     "STEADY_BOUNDS_CHECK_TRAP",
+     "VREG_SPILL_PRESENT"
+    ],
+    "fp8_paged_mqa_logits": {
+     "bundles_total": 32228,
+     "steady_bundles": 31931,
+     "spill_vld": 35663,
+     "spill_vst": 21402,
+     "unique_spill_allocs": 949,
+     "max_loop_depth": 3,
+     "mxu_valu_coissue_ratio": 0.9037,
+     "dma_wait_count": 11,
+     "shalt_err_count": 20
+    },
+    "sc_bundle_files": 4,
+    "sc_bundle_bytes": 461566
+   }
+  },
+  "cand_pack_S1": {
+   "lower_s": 11.7,
+   "compile_s": 8.19,
+   "out": {
+    "shape": [
+     2,
+     48,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": true,
+   "optimized_hlo_sha256": "52af809df8a20790ad7631401b2b3a840152438ad69ab2e17ad06e5f23ae5041",
+   "entry_glue": {
+    "copy": 5,
+    "reshape": 6,
+    "broadcast": 1,
+    "slice": 2,
+    "pad": 3,
+    "fusion": 14,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1
+   },
+   "custom_call_targets": {
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b48_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 12126208,
+    "output_size_in_bytes": 393216,
+    "temp_size_in_bytes": 115338208,
+    "peak_memory_in_bytes": 126558720,
+    "generated_code_size_in_bytes": 2910720
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   }
+  },
+  "cand_pack_S2": {
+   "lower_s": 11.57,
+   "compile_s": 8.07,
+   "out": {
+    "shape": [
+     2,
+     12,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": true,
+   "optimized_hlo_sha256": "d29ebf13936b878ef5eca04d4ec86378607fbbe27fe1795849ee7d65b2b6788f",
+   "entry_glue": {
+    "copy": 5,
+    "reshape": 5,
+    "broadcast": 1,
+    "slice": 2,
+    "pad": 3,
+    "fusion": 21,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1
+   },
+   "custom_call_targets": {
+    "AssumeGatherIndicesInBound": 3,
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b12_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 47652864,
+    "output_size_in_bytes": 98304,
+    "temp_size_in_bytes": 38794240,
+    "peak_memory_in_bytes": 85766656,
+    "generated_code_size_in_bytes": 2849280
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   }
+  },
+  "cand_prod_S0": {
+   "lower_s": 11.71,
+   "compile_s": 40.42,
+   "out": {
+    "shape": [
+     96,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": true,
+   "optimized_hlo_sha256": "eda938cdf5d2b04c9a95361a4ccf4e4eb6a6ab8eb1b0a3908807deccd1edd50c",
+   "entry_glue": {
+    "copy": 5,
+    "reshape": 4,
+    "broadcast": 1,
+    "slice": 3,
+    "pad": 3,
+    "fusion": 13,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1
+   },
+   "custom_call_targets": {
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b48_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 47810560,
+    "output_size_in_bytes": 393216,
+    "temp_size_in_bytes": 115338272,
+    "peak_memory_in_bytes": 162243072,
+    "generated_code_size_in_bytes": 2894848
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   },
+   "llo": {
+    "final_bundle_files": 35,
+    "bundles_total": 35991,
+    "spill_total": 57065,
+    "vmem_to_vmem_dma": 0,
+    "hard_redlines": [],
+    "advisories": [
+     "HIGH_RELAYOUT_OVERHEAD",
+     "SERIAL_DMA_WAIT_PATTERN",
+     "STEADY_BOUNDS_CHECK_TRAP",
+     "VREG_SPILL_PRESENT"
+    ],
+    "fp8_paged_mqa_logits": {
+     "bundles_total": 32228,
+     "steady_bundles": 31931,
+     "spill_vld": 35663,
+     "spill_vst": 21402,
+     "unique_spill_allocs": 949,
+     "max_loop_depth": 3,
+     "mxu_valu_coissue_ratio": 0.9037,
+     "dma_wait_count": 11,
+     "shalt_err_count": 20
+    },
+    "sc_bundle_files": 4,
+    "sc_bundle_bytes": 461566
+   }
+  },
+  "cand_prod_S1": {
+   "lower_s": 11.58,
+   "compile_s": 8.22,
+   "out": {
+    "shape": [
+     96,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": true,
+   "optimized_hlo_sha256": "ef39d2176eceb20c76597185d2c89d493a3c13bf6a4aed8049bd5af173812fe5",
+   "entry_glue": {
+    "copy": 5,
+    "reshape": 4,
+    "broadcast": 1,
+    "slice": 3,
+    "pad": 3,
+    "fusion": 13,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1
+   },
+   "custom_call_targets": {
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b48_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 12126208,
+    "output_size_in_bytes": 393216,
+    "temp_size_in_bytes": 115338272,
+    "peak_memory_in_bytes": 126558720,
+    "generated_code_size_in_bytes": 2894848
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   }
+  },
+  "cand_prod_S2": {
+   "lower_s": 11.77,
+   "compile_s": 8.02,
+   "out": {
+    "shape": [
+     24,
+     2048
+    ],
+    "dtype": "int32"
+   },
+   "use_incumbent": true,
+   "optimized_hlo_sha256": "582e711bde717e4287cba48f911269f6dca4ff94d9355b9d6d32e7788264cb2d",
+   "entry_glue": {
+    "copy": 4,
+    "reshape": 4,
+    "broadcast": 1,
+    "dynamic-slice": 1,
+    "slice": 3,
+    "pad": 3,
+    "fusion": 19,
+    "custom-call": 1
+   },
+   "entry_collectives": {
+    "all-gather": 1
+   },
+   "custom_call_targets": {
+    "AssumeGatherIndicesInBound": 3,
+    "tpu_custom_call": 3
+   },
+   "sc_topk_direct": [
+    "sc_topk_direct_b12_n4096_k2048_p1"
+   ],
+   "hbm_memory_analysis": {
+    "argument_size_in_bytes": 47654912,
+    "output_size_in_bytes": 131072,
+    "temp_size_in_bytes": 38696000,
+    "peak_memory_in_bytes": 85801472,
+    "generated_code_size_in_bytes": 2832896
+   },
+   "block_topk_plan": {
+    "block_width": 65536,
+    "blocks": 2048,
+    "fetch_limit": 2048,
+    "fetch_block": 8,
+    "resident": false,
+    "buffers": 1
+   },
+   "block_topk_sc_vmem_derived": {
+    "bytes": 484864,
+    "capacity": 524288,
+    "lanes": 16,
+    "source": "derived from _selection_plan"
+   }
+  }
+ },
+ "lw_check": {
+  "sha256_no_header": {
+   "unset": "2487602ea8cd290fdc21c86e222260f09b04563c8a7ce3fcfc163ee84e40e267",
+   "w49152": "2487602ea8cd290fdc21c86e222260f09b04563c8a7ce3fcfc163ee84e40e267",
+   "w49152_repeat": "2487602ea8cd290fdc21c86e222260f09b04563c8a7ce3fcfc163ee84e40e267"
+  },
+  "envs_reads_local_window": {
+   "unset": 0,
+   "set": 49152
+  },
+  "diff_unset_vs_w49152": 0,
+  "diff_w49152_vs_repeat": 0,
+  "diff_unset_vs_repeat": 0
+ }
+}
