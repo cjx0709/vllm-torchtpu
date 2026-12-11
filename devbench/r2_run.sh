@@ -25,23 +25,26 @@ mkdir -p "$O"
 cd "$O" || exit 1
 git -C "$HOME/$fw" log --oneline -1
 if [ "$mode" = aot ]; then
-  for qs in 6 8; do
-    d=$O/dump_qs$qs
+  tags=${arms:-qs6,qs8}
+  for tag in ${tags//,/ }; do
+    qs=${tag:2:1} mxu=
+    [ "${tag:3}" = m ] && mxu=--mxu
+    d=$O/dump_$tag
     rm -rf "$d" && mkdir -p "$d"
     LIBTPU_INIT_ARGS="--xla_jf_dump_to=$d --xla_jf_dump_llo_text=true" \
-      $PY --mode aot --tag qs$qs --qs "$qs" --out "$O"
-    echo "aot_qs$qs rc=$?"
-    $PY --mode spill --dump "$d" --out "$O/spill_qs$qs.json" > /dev/null
-    echo "spill_qs$qs rc=$?"
+      $PY --mode aot --tag "$tag" --qs "$qs" $mxu --out "$O"
+    echo "aot_$tag rc=$?"
+    $PY --mode spill --dump "$d" --out "$O/spill_$tag.json" > /dev/null
+    echo "spill_$tag rc=$?"
   done
-  "$HOME/v012/bin/python" - "$O" <<'PY'
+  "$HOME/v012/bin/python" - "$O" "$tags" <<'PY'
 import json, pathlib, sys
 o = pathlib.Path(sys.argv[1])
 small = {}
-for qs in (6, 8):
-    s = json.loads((o / f"spill_qs{qs}.json").read_text())
-    a = json.loads((o / f"aot_qs{qs}.json").read_text())
-    small[f"qs{qs}"] = dict(compile_s=round(a["compile_s"], 1), hlo=a["hlo_sha256"][:12],
+for tag in sys.argv[2].split(","):
+    s = json.loads((o / f"spill_{tag}.json").read_text())
+    a = json.loads((o / f"aot_{tag}.json").read_text())
+    small[tag] = dict(compile_s=round(a["compile_s"], 1), hlo=a["hlo_sha256"][:12],
                             scoped=[x[-160:] for x in a["scoped"]][:4],
                             spill={k[-90:]: v for k, v in s.items()})
 (o.parent / f"{o.name}_small.json").write_text(json.dumps(small, indent=0))

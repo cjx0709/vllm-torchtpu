@@ -134,7 +134,7 @@ def setup():
         run.__name__ = run.__qualname__ = name
         return jax.jit(run)
 
-    def score_chain(m, name, qs):
+    def score_chain(m, name, qs, mxu=False):
         raw = inspect.unwrap(gd.dense_logits_v2)
 
         def run(q_bytes, w, cache, seq_lens, pages, cu, dist):
@@ -178,6 +178,7 @@ def setup():
                     visible_only=True,
                     ue8m0_scale=True,
                     issue_depth=0,
+                    **({"mxu_heads": True} if mxu else {}),
                 )
                 w = jnp.where(out[:1, :1] > 3e38, jnp.zeros_like(w), w)
             return out[:, :8], w
@@ -194,6 +195,7 @@ ARMS = {
     "cand": ("indexer", None, None, 16),
     "s6": ("score", None, 6, 1),
     "s8": ("score", None, 8, 1),
+    "s8m": ("score", None, 8, 1),  # + mxu_heads (score 4.2)
 }
 
 
@@ -210,11 +212,12 @@ def mode_aot(a):
     case = inputs.make_inputs(r1.PRIMARY)
     args = bench.device_args(case, dev)
     t0 = time.perf_counter()
-    compiled = score_chain(1, f"aot_{a.tag}", a.qs).lower(*args).compile()
+    compiled = score_chain(1, f"aot_{a.tag}", a.qs, a.mxu).lower(*args).compile()
     hlo = compiled.as_text()
     res = dict(
         tag=a.tag,
         qs=a.qs,
+        mxu=a.mxu,
         compile_s=time.perf_counter() - t0,
         hlo_sha256=hashlib.sha256(
             re.sub(r"^HloModule [^\n]*\n", "", hlo).encode()
@@ -266,7 +269,7 @@ def mode_bench(a):
                 fn = (
                     indexer_chain(m, f"run_{arm}_M{m}", chunk, qs)
                     if kind == "indexer"
-                    else score_chain(m, f"run_{arm}_M{m}", qs)
+                    else score_chain(m, f"run_{arm}_M{m}", qs, arm.endswith("m"))
                 )
                 progs[arm][m], info["compile"][str(m)] = bench.compile_program(
                     fn, args[r1.PRIMARY], out, f"{arm}_M{m}"
@@ -384,6 +387,7 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--qs", type=int, default=6)
     ap.add_argument("--dump", default="")
+    ap.add_argument("--mxu", action="store_true")
     a = ap.parse_args()
     {"bench": mode_bench, "aot": mode_aot, "spill": mode_spill}[a.mode](a)
 
