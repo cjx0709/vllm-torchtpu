@@ -81,7 +81,12 @@ ARMS = {
     "wonly_nope_half": (False, False, 64, "nope", "synth", False),  # 33.6 MB
     "wonly_rope": (False, False, 128, "rope", "synth", False),  # 16.8 MB
     "wonly_none": (False, False, 128, False, "synth", False),  # loop floor
+    # per-atom vs per-row cost: same atom count, nope gather + nope write only,
+    # 64 (full) or 32 (half) rows per atom. No rope gather / rope write.
+    "nope_rows64": (True, False, 128, "nope", "synth", False),
+    "nope_rows32": (True, False, 128, "nope", "synth", False),
 }
+HALF_ROW_ARMS = {"nope_rows32"}
 # do_write: True = nope + rope write-back, "nope" / "rope" = that one only.
 GATHER_TRACES = []  # per kernel trace: number of indirect-gather start call sites
 
@@ -163,12 +168,14 @@ def probe_ring_kernel(
     do_write=True,
     dedup=False,
     plsc=None,
+    nope_rows=None,
 ):
     """`_ring_kernel` (5d6a8c6e) without the live-count path, gathers switchable."""
     GATHER_TRACES.append(0)
     write_nope = do_write in (True, "nope")
     write_rope = do_write in (True, "rope")
     rows = g.OCCURRENCES_PER_ATOM
+    nr = rows if nope_rows is None else nope_rows  # nope rows used per atom
     batch_rows = atoms_per_batch * rows
     log_atoms = atoms_per_batch.bit_length() - 1
     owner = lax.axis_index(("core", "subcore"))
@@ -202,10 +209,15 @@ def probe_ring_kernel(
             idx = plsc.Indices(idx, ignored_value=-1)
         out = []
         if do_nope:
+            nidx = (
+                idx
+                if nr == rows
+                else idx_buf.at[pl.ds(half * batch_rows + atom_in_batch(j) * rows, nr)]
+            )
             out.append(
                 pltpu.make_async_copy(
-                    nope_hbm_ref.at[idx],
-                    nope_buf.at[slot(j)],
+                    nope_hbm_ref.at[nidx],
+                    nope_buf.at[slot(j), pl.ds(0, nr)],
                     gather_sem.at[0, slot(j)],
                 )
             )
@@ -221,8 +233,8 @@ def probe_ring_kernel(
 
     def nope_write(j):
         return pltpu.make_async_copy(
-            nope_buf.at[slot(j)],
-            nope_out_hbm_ref.at[pl.ds(global_atom(j) * rows, rows)],
+            nope_buf.at[slot(j), pl.ds(0, nr)],
+            nope_out_hbm_ref.at[pl.ds(global_atom(j) * rows, nr)],
             nope_out_sem.at[slot(j)],
         )
 
@@ -360,6 +372,7 @@ def build_probe_gather(arm, nope_rows_view, rope_rows_view, out_size):
         do_nope=do_nope,
         do_rope=do_rope,
         nope_index_scale=128 // nope_words,
+        nope_rows=g.OCCURRENCES_PER_ATOM // 2 if arm in HALF_ROW_ARMS else None,
         do_write=do_write,
         dedup=dedup,
         plsc=plsc,
@@ -517,7 +530,7 @@ def main():
         sample = np.unique(np.concatenate([firsts[:64], rng.choice(firsts, 4096)]))
     flat_idx = idx_np.reshape(-1)[sample]
     checks = {}
-    if info["do_nope"] and info["do_write"]:
+    if info["do_nope"] and info["do_write"] and arm not in HALF_ROW_ARMS:
         cache_view = np.asarray(nope).reshape(-1, 128)
         got = np.asarray(o_n)[sample]
         checks["nope_rows_equal_host_gather"] = bool(
