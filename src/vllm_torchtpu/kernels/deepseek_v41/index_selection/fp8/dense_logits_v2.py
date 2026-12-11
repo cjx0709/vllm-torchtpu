@@ -65,7 +65,8 @@ class _DenseKernel(common.DenseKernel):
     """Refs and static tiling of one call."""
 
     def __init__(self, smem, inputs, refs, config, info, layout, modes, row_shift):
-        self.reuse_keys, block, self.plan, self.trim, self.ue8m0_scale = modes
+        self.reuse_keys, block, self.plan, self.trim, self.ue8m0_scale = modes[:5]
+        self.mxu_heads = modes[5]
         super().__init__(smem, inputs, refs, config, info, layout, block)
         self.lag = PACKED_FP8_MQA_CONFIG.issue_depth
         self.pad_tail = not (block or self.trim)
@@ -271,6 +272,10 @@ class _QueryBlock(common.DenseQueryBlock):
                 _store_maxima(k, slot, first + i, step)
 
     def sum_heads(self, logits, i):
+        if self.k.mxu_heads:
+            return _reduce_heads(
+                logits, *self.reduction, sublanes=self.k.sublanes, use_mxu=True
+            )
         mxu = common._reduce_on_mxu(i, i + self.k.lag, self.bound, every=4, drain=4)
         red = partial(_reduce_heads, logits, *self.reduction, sublanes=self.k.sublanes)
         return lax.cond(mxu, partial(red, use_mxu=True), partial(red, use_mxu=False))
@@ -462,7 +467,7 @@ class _QueryBlock(common.DenseQueryBlock):
         return *self.groups[1:], self.limits[1:], self.step + 1, base, ready
 
 
-@jax.jit(static_argnames=common.DENSE_STATIC_ARGS + ("visible_only",))
+@jax.jit(static_argnames=common.DENSE_STATIC_ARGS + ("visible_only", "mxu_heads"))
 def fp8_paged_mqa_logits(
     q: jax.Array,
     kv_cache: jax.Array | tuple[jax.Array, jax.Array],
@@ -482,6 +487,7 @@ def fp8_paged_mqa_logits(
     visible_only: bool = False,
     ue8m0_scale: bool = False,
     issue_depth: int = 0,
+    mxu_heads: bool = False,
 ) -> jax.Array | tuple[jax.Array, ...]:
     """Score request-ordered FP8 E4M3 queries [T,32,128] against paged FP8 keys.
 
@@ -491,6 +497,8 @@ def fp8_paged_mqa_logits(
     reuse_keys retains a single K tile. With visible_only, read only the first
     context_lens scores per row. block_maxima=b adds FP32 [rows, ceil(max_model_len/b)]
     maxima for power-of-two b dividing 128. Read only blocks containing visible keys.
+    mxu_heads reduces every unpacked fragment's heads on the MXU instead of
+    three in four on the VPU; the packed (6-row) plan ignores it.
     """
     total, heads, dim = q.shape
     block = block_maxima
@@ -542,7 +550,7 @@ def fp8_paged_mqa_logits(
         tiling,
         info,
         layout,
-        (resident, block, plan, visible_only, ue8m0_scale),
+        (resident, block, plan, visible_only, ue8m0_scale, mxu_heads),
         row_shift,
     )
     inputs = q, weights * q_scale, banks, table

@@ -326,6 +326,7 @@ def glm52_dense_indexer_local(
             visible_only=True,
             ue8m0_scale=True,
             issue_depth=issue_depth,
+            mxu_heads=num_tiles > 1,
         )
         with jax.named_scope("glm52_dense_score"):
             out = raw_scorer(
