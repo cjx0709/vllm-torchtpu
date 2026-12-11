@@ -350,8 +350,10 @@ def block_topk(
             score_buffers = arena.at[pl.ds(block_width, score_words)]
         assert maxima is not None and score_buffers is not None
         radix = Radix(histogram, lanes)
-        first = jax.lax.axis_index("core") * mesh.num_subcores
-        first += jax.lax.axis_index("subcore")
+        # Interleave cores so a row count that is not a multiple of the
+        # subcore total splits evenly across SparseCores.
+        first = jax.lax.axis_index("subcore") * mesh.num_cores
+        first += jax.lax.axis_index("core")
         stride = mesh.num_cores * mesh.num_subcores
 
         span = lanes * block_size
