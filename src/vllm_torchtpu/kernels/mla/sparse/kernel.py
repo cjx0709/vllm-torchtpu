@@ -1799,6 +1799,9 @@ def sparse_attention_chunk(
                 num_live_indices=num_valid_indices,
                 live_multiple=kernel_batch_size * topk,
             )
+        # "-1" slots sit at the row tail, so each row's first kv_len slots are
+        # its live ones: the ring skips atoms past them (the attention kernel
+        # zeroes and masks rows past kv_len, so they may stay unwritten).
         gathered_nope_buffer, gathered_rope_buffer = (
             native_sc_gather.dsa_gather_native_sc(
                 cache_kv_nope,
@@ -1809,6 +1812,7 @@ def sparse_attention_chunk(
                 wait_mode=sparsecore_gather_wait_mode,
                 serve_pipelined=sparsecore_gather_pipelined,
                 ring_slots=sparsecore_gather_ring_slots,
+                live_row_counts=kv_lens[start_pos:end_pos],
                 **live_kwargs,
             )
         )
