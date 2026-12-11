@@ -60,6 +60,7 @@ from .fp8.tuned import topk_reconstruction_threshold
 
 # Cap live FP32 score buffer per chunk to 1 GiB (256M f32 elements).
 _MAX_SCORE_BUFFER_ELEMENTS = 1 << 28
+_MAX_CHUNK_ROWS = 128
 _DEFAULT_QUERY_SIZE = 6
 _DEFAULT_BLOCK_SIZE = 8
 # v7x dense_logits_v2 requires key_tile % (4 * mxu_column_size) == 0 -> 1024.
@@ -79,12 +80,18 @@ def _resolve_chunk_rows(
     # lookahead stays intact and all 32 SparseCore subcores stay fed.
     if tokens <= 128 and tokens * score_width <= _MAX_SCORE_BUFFER_ELEMENTS:
         return tokens
-    # Prefill buckets (> 128 rows) always split into >= 2 tiles (up to 256 rows
+    # Prefill buckets (> 128 rows) always split into >= 2 tiles (up to 128 rows
     # per tile, capped to <= 1 GiB score buffer) so TensorCore scoring and
     # SparseCore top-k overlap across both narrow (64K) and wide (1M) branches.
+    # 128-row tiles halve the exposed final-tile top-k at the cost of a small
+    # per-tile scoring overhead.
     cap = max(
         1,
-        min(256, tokens // 2, _MAX_SCORE_BUFFER_ELEMENTS // max(score_width, 1)),
+        min(
+            _MAX_CHUNK_ROWS,
+            tokens // 2,
+            _MAX_SCORE_BUFFER_ELEMENTS // max(score_width, 1),
+        ),
     )
     for cand in range(min(tokens, cap), 0, -1):
         if tokens % cand == 0:

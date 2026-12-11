@@ -96,22 +96,24 @@ def test_default_env_flag_enabled():
 
 
 def test_resolve_chunk_rows_glm52_buckets():
-    # DCP2 decode (512K width): decode buckets stay unchunked; T=1024 chunks to 256.
+    # DCP2 decode (512K width): decode buckets stay unchunked; T=1024 chunks to 128.
     for t in (8, 16, 32, 48, 64, 128):
         assert glm52_dense._resolve_chunk_rows(t, 524288, None) == t
-    assert glm52_dense._resolve_chunk_rows(512, 524288, None) == 256
-    assert glm52_dense._resolve_chunk_rows(1024, 524288, None) == 256
+    assert glm52_dense._resolve_chunk_rows(512, 524288, None) == 128
+    assert glm52_dense._resolve_chunk_rows(1024, 524288, None) == 128
 
     # DCP1 prefill (1M width): always chunks into >= 2 tiles for TC/SC overlap
     # while keeping each score tile <= 1 GiB.
     assert glm52_dense._resolve_chunk_rows(256, 1048576, None) == 128
-    assert glm52_dense._resolve_chunk_rows(512, 1048576, None) == 256
-    assert glm52_dense._resolve_chunk_rows(1024, 1048576, None) == 256
+    assert glm52_dense._resolve_chunk_rows(512, 1048576, None) == 128
+    assert glm52_dense._resolve_chunk_rows(1024, 1048576, None) == 128
     # DCP1 short prefill window (64K width): also chunks into >= 2 tiles so
     # dense_logits_v2 and block_topk overlap on TC/SC.
     assert glm52_dense._resolve_chunk_rows(256, 65536, None) == 128
-    assert glm52_dense._resolve_chunk_rows(512, 65536, None) == 256
-    assert glm52_dense._resolve_chunk_rows(1024, 65536, None) == 256
+    assert glm52_dense._resolve_chunk_rows(512, 65536, None) == 128
+    assert glm52_dense._resolve_chunk_rows(1024, 65536, None) == 128
+    # Explicit 256-row tiles remain available.
+    assert glm52_dense._resolve_chunk_rows(1024, 1048576, 256) == 256
 
     # Explicit chunk_rows is respected when it divides tokens.
     assert glm52_dense._resolve_chunk_rows(1024, 1048576, 128) == 128
