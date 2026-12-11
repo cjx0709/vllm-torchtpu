@@ -138,17 +138,18 @@ def probe_kernel(
     def gather_copies(j):
         half = jnp.bitwise_and(batch_of(j), 1)
         idx = idx_buf.at[pl.ds(half * batch_rows + atom_in_batch(j) * rows, rows)]
+        s = slot(j)
         out = []
         if cfg["g_nope"]:
             out.append(
                 pltpu.make_async_copy(
-                    nope_hbm_ref.at[idx], nope_buf.at[slot(j)], gather_sem.at[0, slot(j)]
+                    nope_hbm_ref.at[idx], nope_buf.at[s], gather_sem.at[0, s]
                 )
             )
         if cfg["g_rope"]:
             out.append(
                 pltpu.make_async_copy(
-                    rope_hbm_ref.at[idx], rope_buf.at[slot(j)], gather_sem.at[1, slot(j)]
+                    rope_hbm_ref.at[idx], rope_buf.at[s], gather_sem.at[1, s]
                 )
             )
         return out
