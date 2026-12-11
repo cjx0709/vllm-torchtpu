@@ -18,7 +18,8 @@
 topk arms "u<U>b<B>[i]" run one streaming_topk call (k=2048, unordered, the
 prefill call's kwargs) on a synthetic f32 [128, 1M] tile with the prod_1m row
 lengths, with STREAMING_TOPK_CONFIG[(7, 1M, 2048)] = (U, B, bitonic=i). "b0"
-keeps the framework default for that field. e2e arms run the full
+keeps the framework default for that field; "e2e_u<U>b<B>[i]" applies the same
+override to the full indexer. e2e arms run the full
 glm52_dense_indexer on prod_1m: e2e_base forces the default StreamingTopKConfig,
 e2e_cand uses the framework table as checked out. Each arm is traced right after
 its config is installed (streaming_topk jit cache cleared), so arms in one
@@ -72,7 +73,7 @@ def main():
         elif arm == "e2e_base":
             cfg = None
         else:
-            u, b, i = ARM.match(arm).groups()
+            u, b, i = ARM.match(arm.removeprefix("e2e_")).groups()
             base = framework or default
             cfg = stc.StreamingTopKConfig(
                 int(u) or base.loop_unroll,
@@ -223,10 +224,12 @@ def main():
         e = num[name] = {
             "sanity": {x: bench.output_check(cases[name], o) for x, o in outs.items()}
         }
-        if "e2e_base" in outs and "e2e_cand" in outs:
-            e["cand_vs_base"] = r1.compare_to_ref(
-                outs["e2e_base"], outs["e2e_cand"], None
-            )
+        if "e2e_base" in outs:
+            e["cand_vs_base"] = {
+                x: r1.compare_to_ref(outs["e2e_base"], o, None)
+                for x, o in outs.items()
+                if x != "e2e_base"
+            }
         try:
             e["oracle"] = r1.oracle_rows(cases[name], outs, r1.ORACLE_ROWS)
         except Exception:
