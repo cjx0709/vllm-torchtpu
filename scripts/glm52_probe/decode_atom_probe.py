@@ -354,7 +354,7 @@ def main():
     ref_n, ref_r = jax.jit(
         lambda n, r, i: g.dsa_gather_native_sc(
             n,
-            r.reshape(-1, rope_words),
+            r,
             i,
             out_size=OUT_SIZE,
             atoms_per_batch=16,
@@ -366,16 +366,20 @@ def main():
         (ref_n[:4096] == np.asarray(nope)[idx_np.reshape(-1)[:4096]]).all()
     )
     gathers = {}
+    rope_v = rope.reshape(-1, rope_words)
     for arm in arms:
-        gather, cfg = build(arm, rope_words)
-        gathers[arm] = gather
-        res["arms"][arm] = {"cfg": cfg, "reps": []}
-        if arm in CHECK_ARMS:
-            o_n, o_r = jax.jit(gather)(nope, rope.reshape(-1, rope_words), idx)
-            res["checks"][arm] = {
-                "nope_eq_framework": bool((np.asarray(o_n) == ref_n).all()),
-                "rope_eq_framework": bool((np.asarray(o_r) == ref_r).all()),
-            }
+        try:
+            gather, cfg = build(arm, rope_words)
+            res["arms"][arm] = {"cfg": cfg, "reps": []}
+            if arm in CHECK_ARMS:
+                o_n, o_r = jax.jit(gather)(nope, rope_v, idx)
+                res["checks"][arm] = {
+                    "nope_eq_framework": bool((np.asarray(o_n) == ref_n).all()),
+                    "rope_eq_framework": bool((np.asarray(o_r) == ref_r).all()),
+                }
+            gathers[arm] = gather
+        except Exception as e:  # record and drop the arm, keep the others
+            res["arms"][arm] = {"error": repr(e)[:600]}
         print(arm, "built", json.dumps(res["checks"].get(arm)), flush=True)
 
     def build_loop(gather, M):
@@ -391,15 +395,18 @@ def main():
 
         return jax.jit(run)
 
-    rope_v = rope.reshape(-1, rope_words)
     acc0 = jnp.uint32(0)
-    exe = {
-        arm: {
-            M: build_loop(gathers[arm], M).lower(nope, rope_v, idx, acc0).compile()
-            for M in M_SWEEP
-        }
-        for arm in arms
-    }
+    exe = {}
+    for arm in list(gathers):
+        try:
+            exe[arm] = {
+                M: build_loop(gathers[arm], M).lower(nope, rope_v, idx, acc0).compile()
+                for M in M_SWEEP
+            }
+        except Exception as e:
+            res["arms"][arm] = {"error": repr(e)[:600]}
+            print(arm, "COMPILE_FAIL", repr(e)[:300], flush=True)
+    arms = [a for a in arms if a in exe]
     state = {"i": idx, "acc": acc0}
 
     def execute(arm, M):
@@ -442,7 +449,11 @@ def main():
                 statistics.median(r["slope_us"] for r in res["arms"][arm]["reps"]), 2
             ),
         }
-    small = {"summary": summary, "checks": res["checks"]}
+    small = {
+        "summary": summary,
+        "checks": res["checks"],
+        "errors": {k: v["error"] for k, v in res["arms"].items() if "error" in v},
+    }
     (out / "result.json").write_text(json.dumps(res))
     (out / "small.json").write_text(json.dumps(small, indent=1))
     print("SMALL", json.dumps(small), flush=True)
