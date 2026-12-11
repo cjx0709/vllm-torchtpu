@@ -76,7 +76,13 @@ ARMS = {
     "dedup_041": (True, True, 128, True, "synth", True),
     "dedup_real": (True, True, 128, True, "real", True),
     "full_real": (True, True, 128, True, "real", False),
+    # write-back bytes vs time (no gathers; stale VMEM is written):
+    "wonly_nope": (False, False, 128, "nope", "synth", False),  # 67.1 MB
+    "wonly_nope_half": (False, False, 64, "nope", "synth", False),  # 33.6 MB
+    "wonly_rope": (False, False, 128, "rope", "synth", False),  # 16.8 MB
+    "wonly_none": (False, False, 128, False, "synth", False),  # loop floor
 }
+# do_write: True = nope + rope write-back, "nope" / "rope" = that one only.
 GATHER_TRACES = []  # per kernel trace: number of indirect-gather start call sites
 
 
@@ -160,6 +166,8 @@ def probe_ring_kernel(
 ):
     """`_ring_kernel` (5d6a8c6e) without the live-count path, gathers switchable."""
     GATHER_TRACES.append(0)
+    write_nope = do_write in (True, "nope")
+    write_rope = do_write in (True, "rope")
     rows = g.OCCURRENCES_PER_ATOM
     batch_rows = atoms_per_batch * rows
     log_atoms = atoms_per_batch.bit_length() - 1
@@ -261,8 +269,9 @@ def probe_ring_kernel(
         def step(j, carry):
             for copy in gather_copies(j):
                 copy.wait()
-            if do_write:
+            if write_nope:
                 nope_write(j).start()
+            if write_rope:
 
                 @pl.when(j >= 2)
                 def _():
@@ -275,8 +284,9 @@ def probe_ring_kernel(
                 rope_words,
                 zero_tail=False,
             )
-            if do_write:
+            if write_rope:
                 rope_write(j).start()
+            if write_nope:
 
                 @pl.when(j >= 1)
                 def _():
@@ -288,8 +298,9 @@ def probe_ring_kernel(
             return carry
 
         lax.fori_loop(0, num_atoms, step, 0)
-        if do_write:
+        if write_nope:
             nope_write(num_atoms - 1).wait()
+        if write_rope:
             rope_write(num_atoms - 1).wait()
 
             @pl.when(num_atoms >= 2)
